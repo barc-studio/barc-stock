@@ -269,7 +269,7 @@ function dashboardPage(){
  const stockText=sku=>quantity(inv[sku].normal,inv[sku].pending);
  const count=sku=>inv[sku]?.normal??0;
  const stockCell=sku=>'<td class="dash-num '+(count(sku)===0?'dash-zero':'')+'">'+stockText(sku)+'</td>';
- const productHeader=(p,sub,qty)=>'<div class="panel-head"><div><h2>'+esc(p)+'</h2><div class="minor">'+esc(sub)+'</div></div><div class="dash-total">'+qty+' <span>개</span></div></div>';
+ const productHeader=(p,sub,qty)=>'<div class="panel-head"><div><h2>'+esc(p)+'</h2><div class="minor">'+esc(sub)+'</div></div></div>';
  let html=reorderPanel(inv,stockText)+'<div class="dash-intro"><h2>제품별 재고 현황</h2><p>현재 정상 재고 <span class="dash-pending">(입고 예정)</span> · 괄호 안의 수량은 입고 완료 후 재고에 반영됩니다.</p></div>';
  html+='<section class="panel dash-section">'+productHeader('TEUM','사이즈 · 컬러 · 4파트 / 3파트',tally(Object.keys(inv).filter(x=>x.startsWith('TEUM-'))))+'<div class="dash-size-grid">';
  for(const size of sizes){
