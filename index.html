@@ -175,6 +175,8 @@ td[data-field] .unset-date{margin-left:6px;padding:7px 10px;border-radius:8px;ba
 .reorder-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f7f9fc;padding:11px 12px;border-radius:10px;font-size:13px;letter-spacing:-.2px;color:#354254;font-weight:600}
 .reorder-item b{white-space:nowrap;font-size:15px;font-variant-numeric:tabular-nums}
 .reorder-item.sold-out{background:#fff5f3;color:#a43429;text-align:left}
+.reorder-group .reorder-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,193px),1fr))}
+@media(max-width:520px){.reorder-group .reorder-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .reorder h3{font-size:14px;margin:18px 0 9px;color:#41516a}
 @media(max-width:520px){.reorder-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.reorder-item{flex-wrap:wrap;font-size:12px;padding:10px}.reorder-item b{font-size:14px}}
 </style><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script></head><body><aside><div class="logo">b.arc <span>STOCK</span></div><div class="sub">INVENTORY MANAGEMENT</div><nav id="nav"></nav><div class="side-foot">DEMO MODE · v2.0<br>재고는 이 브라우저에 저장됩니다.<br>운영 재고는 연결되지 않습니다.</div></aside><main class="shell"><div class="top"><div><div class="eyebrow">b.arc / Internal tools</div><h1 class="heading" id="title">Dashboard</h1></div><span class="demo">● LOCAL MODE</span></div><div class="notice">로컬 저장 버전 · TEUM 부품·커버와 NLC·KB1·FS1 정상 재고는 2026년 12월 29일 기준입니다. 입출고 기록은 현재 브라우저에만 저장되고 다른 기기와 동기화되지 않습니다.</div><div id="app"></div></main><nav id="mobile-nav"></nav><div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -247,14 +249,16 @@ function reorderPanel(inv,stockText){
  const low=Object.keys(inv).filter(k=>inv[k].normal<5)
    .sort((a,b)=>inv[a].normal-inv[b].normal||displaySku(a).localeCompare(displaySku(b)));
  const needs=low.filter(k=>inv[k].normal+inv[k].pending<5);
- const covered=low.filter(k=>inv[k].normal+inv[k].pending>=5);
+
  const list=keys=>'<div class="reorder-list">'+keys.map(k=>
    '<div class="reorder-item'+(inv[k].normal===0?' sold-out':'')+'"><span>'+esc(displaySku(k))+'</span><b>'+stockText(k)+'</b></div>'
  ).join('')+'</div>';
  return '<section class="panel dash-section reorder"><div class="panel-head"><h2>발주 필요 <span class="reorder-count">'+needs.length+'종</span></h2>'+
- '<div class="minor">정상 재고 5개 미만 · 현재 수량 <span class="dash-pending">(입고 예정)</span></div></div>'+
- (needs.length?list(needs):'<p class="minor">추가 발주가 필요한 품목이 없습니다.</p>')+
- (covered.length?'<h3>입고 후 5개 이상 · '+covered.length+'종</h3>'+list(covered):'')+'</section>';
+ '<div class="minor">입고 예정 포함 5개 미만 · 현재 수량 <span class="dash-pending">(입고 예정)</span></div></div>'+
+ (needs.length?names().map(p=>{
+   const items=needs.filter(k=>product(k)===p);
+   return items.length?'<div class="reorder-group"><h3>'+esc(p)+' · '+items.length+'종</h3>'+list(items)+'</div>':'';
+ }).join(''):'<p class="minor">추가 발주가 필요한 품목이 없습니다.</p>')+'</section>';
 }
 function dashboardPage(){
  const inv=inventory();
