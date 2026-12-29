@@ -156,9 +156,12 @@ tr.receipt-selected td{background:#eef5ff}
 .dash-section .dash-pending,.dash-intro .dash-pending{color:#2164bc;font-size:max(12px,.78em);font-weight:600;letter-spacing:0;white-space:nowrap}
 .dash-option{flex-wrap:wrap}
 .dash-option b,.dash-num{white-space:nowrap}
-#pendingEdit{border:0;border-radius:22px;padding:24px;width:min(540px,92vw);color:#253548;max-height:90dvh;box-shadow:0 16px 60px #15223829}
-#pendingEdit::backdrop{background:#10253f55}
-#pendingEdit .fields{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px 0}
+#pendingEdit>td{white-space:normal;background:#f4f8fe;padding:16px;text-align:left}
+#pendingForm{position:sticky;left:0;max-width:min(100%,var(--edit-width));color:#253548}
+#pendingEdit .fields{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));margin:16px 0;gap:14px}
+#pendingEdit input,#pendingEdit select{background:white;min-width:0}
+#pendingTitle{font-size:16px}
+[data-edit-pending][aria-expanded=true]{background:#e4efff;color:#245ab5}
 #pendingEdit label{display:grid;gap:7px;min-width:0}
 #pendingEdit .wide{grid-column:1/-1}
 #pendingEdit .actions{justify-content:flex-end}
@@ -353,6 +356,7 @@ function updateReceiptSelection(target){
  $('receiveBatch').disabled=!rows.length;
 }
 function receiveOrders(rows){
+ if($('pendingForm')?.dataset.dirty){toast('수정 내용을 저장하거나 취소한 뒤 입고해 주세요.',true);return}
  const selected=rows.filter(o=>o.status==='예정'&&o.sku in SEED);
  if(!selected.length)return;
  const qty=selected.reduce((n,o)=>n+o.qty,0);
@@ -483,19 +487,45 @@ document.addEventListener('click',e=>{
  else if(d.undoBatch)saveReceiptChanges(activeReceipts().filter(o=>o.receiptBatch===d.undoBatch));
  else if(b.id==='undoSelected')saveReceiptChanges(selectedUndoRows());
 });
-function openPendingEdit(id){
+function closePendingEdit(){
+ const row=$('pendingEdit');
+ if(!row)return;
+ const trigger=row.previousElementSibling.querySelector('[data-edit-pending]');
+ trigger.setAttribute('aria-expanded','false');
+ row.remove();
+ trigger.focus({preventScroll:true});
+}
+function openPendingEdit(trigger){
+ const id=trigger.dataset.editPending;
+ const current=$('pendingForm');
+ if(current){
+   if(current.dataset.order===id){closePendingEdit();return}
+   if(current.dataset.dirty){toast('먼저 수정 내용을 저장하거나 취소해 주세요.',true);return}
+   closePendingEdit();
+ }
  const o=state.orders.find(row=>row.id===id&&row.status==='예정'&&row.sku in SEED);
  if(!o)return;
- const dialog=$('pendingEdit');
- dialog.innerHTML='<form id="pendingForm" data-order="'+esc(id)+'"><h2 id="pendingTitle">입고 예정 수정</h2>'+
+ const parent=trigger.closest('tr'),scroller=trigger.closest('.table-scroll');
+ const row=document.createElement('tr');
+ row.id='pendingEdit';
+ const cell=row.insertCell();
+ cell.colSpan=7;
+ trigger.setAttribute('aria-expanded','true');
+ cell.style.setProperty('--edit-width',Math.max(200,scroller.clientWidth-36)+'px');
+ cell.innerHTML='<form id="pendingForm" aria-labelledby="pendingTitle" data-order="'+esc(id)+'"><h2 id="pendingTitle">입고 예정 수정</h2>'+
  '<p class="minor">현재 재고는 그대로 유지됩니다. 입고 예정일을 비워 두면 미정으로 표시됩니다.</p>'+
  '<div class="fields"><label>발주일<input type="date" name="date" value="'+esc(o.date||'')+'"></label>'+
  '<label>입고 예정일<input type="date" name="expectedDate" value="'+esc(o.expectedDate||'')+'"></label>'+
  '<label>품목 코드<select name="sku" required>'+Object.keys(SEED).map(k=>'<option value="'+esc(k)+'"'+(k===o.sku?' selected':'')+'>'+esc(displaySku(k))+'</option>').join('')+'</select></label>'+
  '<label>예정 수량<input name="qty" type="number" required min="1" step="1" value="'+esc(o.qty)+'"></label>'+
  '<label class="wide">메모<input name="memo" value="'+esc(o.memo||'')+'"></label></div>'+
- '<div role="alert"></div><div class="actions"><button class="btn secondary" type="button" id="dismissPending">닫기</button><button class="btn">수정 저장</button></div></form>';
- dialog.showModal();
+ '<div role="alert"></div><div class="actions"><button class="btn secondary" type="button" id="dismissPending">수정 취소</button><button class="btn">수정 저장</button></div></form>';
+ parent.after(row);
+ const form=$('pendingForm');
+ form.addEventListener('input',()=>form.dataset.dirty='true');
+ scroller.scrollLeft=0;
+ form.scrollIntoView({block:'nearest',inline:'nearest'});
+ form.elements.namedItem('qty').focus({preventScroll:true});
 }
 function savePendingEdit(form){
  const i=state.orders.findIndex(o=>o.id===form.dataset.order&&o.status==='예정');
@@ -511,7 +541,7 @@ function savePendingEdit(form){
  const selected=new Set(receiptSelection().map(o=>o.id));
  state.orders[i]=next;
  if(!store()){state.orders[i]=old;return fail('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.')}
- $('pendingEdit').close();
+ closePendingEdit();
  view();fillOrder();
  if(selected.size){
    for(const box of document.querySelectorAll('[data-receipt]'))box.checked=selected.has(box.dataset.receipt);
@@ -521,13 +551,13 @@ function savePendingEdit(form){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');
- if(b?.dataset.editPending)openPendingEdit(b.dataset.editPending);
- if(b?.id==='dismissPending')$('pendingEdit').close();
+ if(b?.dataset.editPending)openPendingEdit(b);
+ if(b?.id==='dismissPending')closePendingEdit();
 });
 document.addEventListener('submit',e=>{
  if(e.target.id==='pendingForm'){e.preventDefault();savePendingEdit(e.target)}
 });
-function incomingPage(){const pending=state.orders.reduce((n,o)=>n+(o.sku in SEED&&o.status==='예정'?o.qty:0),0);return '<div class="panel"><h2>입고 예정 등록</h2><form id="orderForm" novalidate><div class="fields"><div class="field"><label>발주 날짜</label><input name="date" type="date" value="'+dateNow()+'"></div><div class="field"><label>제품</label><select id="orderProduct" name="product">'+names().map(p=>'<option>'+p+'</option>').join('')+'</select></div><div class="field"><label>품목 코드</label><select id="orderSku" name="sku"></select></div><div class="field"><label>예정 수량</label><input name="qty" type="number" value="1" min="1" step="1"></div><div class="field"><label>메모</label><input name="memo" placeholder="참고"></div></div><div class="actions"><button class="btn">입고 예정 등록 →</button></div></form></div><div class="panel"><div class="panel-head"><h2>입고 예정 내역 · '+pending.toLocaleString()+'개 대기 중</h2></div>'+(pending?'<div class="receipt-tools"><label><input class="receipt-check" type="checkbox" id="receiptAll">전체 선택</label><span id="receiptCount" class="minor" aria-live="polite">0건 선택 · 0개</span><button type="button" class="btn" id="receiveBatch" disabled>선택 일괄 입고</button></div>':'')+'<div class="table-scroll"><table><thead><tr><th>선택</th><th>발주일</th><th>입고 예정일</th><th>품목</th><th class="num">수량</th><th>상태</th><th>작업</th></tr></thead><tbody>'+(state.orders.filter(o=>o.status==='예정'&&o.sku in SEED).map(o=>'<tr><td>'+(o.status==='예정'?'<input type="checkbox" class="receipt-check" data-receipt="'+esc(o.id)+'" aria-label="'+esc(displaySku(o.sku))+' '+o.qty+'개 선택">':'')+'</td><td>'+esc(o.date||'—')+'</td><td>'+esc(o.status==='완료'?(o.completedAt||'—'):(o.expectedDate||'미정'))+'</td><td>'+esc(displaySku(o.sku))+'</td><td class="num">'+o.qty+'</td><td>'+o.status+'</td><td>'+(o.status==='예정'?'<button type="button" class="btn secondary" data-edit-pending="'+esc(o.id)+'">수정</button><button class="btn secondary" data-complete="'+esc(o.id)+'">입고 완료</button>':'완료')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">입고 예정이 없습니다.</td></tr>')+'</tbody></table></div></div>'+receiptHistory()+'<dialog id="pendingEdit" aria-labelledby="pendingTitle"></dialog>'}
+function incomingPage(){const pending=state.orders.reduce((n,o)=>n+(o.sku in SEED&&o.status==='예정'?o.qty:0),0);return '<div class="panel"><h2>입고 예정 등록</h2><form id="orderForm" novalidate><div class="fields"><div class="field"><label>발주 날짜</label><input name="date" type="date" value="'+dateNow()+'"></div><div class="field"><label>제품</label><select id="orderProduct" name="product">'+names().map(p=>'<option>'+p+'</option>').join('')+'</select></div><div class="field"><label>품목 코드</label><select id="orderSku" name="sku"></select></div><div class="field"><label>예정 수량</label><input name="qty" type="number" value="1" min="1" step="1"></div><div class="field"><label>메모</label><input name="memo" placeholder="참고"></div></div><div class="actions"><button class="btn">입고 예정 등록 →</button></div></form></div><div class="panel"><div class="panel-head"><h2>입고 예정 내역 · '+pending.toLocaleString()+'개 대기 중</h2></div>'+(pending?'<div class="receipt-tools"><label><input class="receipt-check" type="checkbox" id="receiptAll">전체 선택</label><span id="receiptCount" class="minor" aria-live="polite">0건 선택 · 0개</span><button type="button" class="btn" id="receiveBatch" disabled>선택 일괄 입고</button></div>':'')+'<div class="table-scroll"><table><thead><tr><th>선택</th><th>발주일</th><th>입고 예정일</th><th>품목</th><th class="num">수량</th><th>상태</th><th>작업</th></tr></thead><tbody>'+(state.orders.filter(o=>o.status==='예정'&&o.sku in SEED).map(o=>'<tr><td>'+(o.status==='예정'?'<input type="checkbox" class="receipt-check" data-receipt="'+esc(o.id)+'" aria-label="'+esc(displaySku(o.sku))+' '+o.qty+'개 선택">':'')+'</td><td>'+esc(o.date||'—')+'</td><td>'+esc(o.status==='완료'?(o.completedAt||'—'):(o.expectedDate||'미정'))+'</td><td>'+esc(displaySku(o.sku))+'</td><td class="num">'+o.qty+'</td><td>'+o.status+'</td><td>'+(o.status==='예정'?'<button type="button" class="btn secondary" aria-expanded="false" data-edit-pending="'+esc(o.id)+'">수정</button><button class="btn secondary" data-complete="'+esc(o.id)+'">입고 완료</button>':'완료')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">입고 예정이 없습니다.</td></tr>')+'</tbody></table></div></div>'+receiptHistory()}
 function fillOrder(){let p=$('orderProduct').value;$('orderSku').innerHTML=options(Object.keys(SEED).filter(s=>product(s)===p),'품목 선택')}
 function setsPage(){let inv=inventory(),names=Object.keys(BOMS).filter(s=>setFilter==='ALL'||(setFilter==='REGULAR'?!/^TEUM (640\.2|320\.2|335\.2|330\.3) /.test(s):s.startsWith('TEUM '+setFilter+' ')));return '<div class="panel"><div class="panel-head"><h2>TEUM Set Calculator</h2><span class="minor">총 92종</span></div><div class="pills">'+[['ALL','전체 92종'],['REGULAR','기본 44종'],['640.2','640.2'],['320.2','320.2'],['335.2','335.2'],['330.3','330.3']].map(([v,t])=>'<button class="pill '+(setFilter===v?'active':'')+'" data-set-filter="'+v+'">'+t+'</button>').join('')+'</div><div class="table-scroll"><table><thead><tr><th>판매 세트 코드</th><th>구성 부품/커버</th><th class="num">제작 가능</th></tr></thead><tbody>'+names.map(s=>{let comp=Object.entries(BOMS[s]),possible=Math.min(...comp.map(([sku,n])=>Math.floor(inv[sku].normal/n)));return '<tr><td>'+esc(s)+'</td><td class="muted">'+comp.map(([sku,n])=>esc(sku)+' × '+n).join(' / ')+'</td><td class="num '+(possible===0?'smallwarn':'')+'"><b>'+possible+'</b></td></tr>'}).join('')+'</tbody></table></div><p class="footnote">각 판매 옵션을 단독 제작했을 때의 최대치입니다. 공유 부품을 사용하는 다른 세트 수량과 합산할 수 없습니다.</p></div>'}
 
@@ -747,11 +777,12 @@ function registerTeumIncoming(){
    320:{IV3:10,BL3:5,BK3:10,SI3:5,IV4:20,BK4:10},
    215:{IV3:15,BL3:10,SI3:5,IV4:20,BK4:10},
    160:{IV3:15,BK3:15,IV4:20,SI4:5,BK4:5},
-   110:{IV3:15,SI3:10,BK3:5,IV4:10,BK4:10,RE4:10}
+   110:{IV3:15,SI3:10,BK3:5,IV4:10,BK4:10,RE4:10},
+   COVER:{BK:10,BL:10,IV:10}
  };
  const existing=new Set(state.orders.map(o=>o.id));
  const added=[];
- for(const size of [320,215,160,110]){
+ for(const size of [320,215,160,110,'COVER']){
    for(const [part,qty] of Object.entries(counts[size])){
      const sku='TEUM-'+size+'-'+part,id=batch+'-'+sku;
      if(!existing.has(id))added.push({id,sku,qty,date:'',expectedDate:null,status:'예정',memo:'2026-12-29 등록'});
