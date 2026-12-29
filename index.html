@@ -144,7 +144,7 @@ tr.receipt-selected td{background:#eef5ff}
 .receipts summary{cursor:pointer;font-size:18px;font-weight:700;color:#192635;padding:6px 0}
 .receipts summary span{margin-left:10px;font-weight:500}
 .receipts .receipt-tools{margin:14px 0}
-.receipt-day,.receipt-audit{border-top:1px solid #e6ebf1;margin-top:18px;padding-top:8px}
+.receipt-day{border-top:1px solid #e6ebf1;margin-top:18px;padding-top:8px}
 .receipt-line{border-top:1px solid #eef2f6}
 .receipt-line .minor{flex:1;overflow-wrap:anywhere}
 .receipts .btn{font-size:13px;min-height:34px;padding:8px 12px;height:auto}
@@ -152,11 +152,19 @@ tr.receipt-selected td{background:#eef5ff}
 .receipts .undo:disabled{color:#818c9c;background:#f4f6f9;cursor:default}
 .receipt-editor{padding:18px;background:#f6f8fb;border-radius:14px;margin-bottom:16px}
 .receipt-editor input,.receipt-editor select{background:white;margin-top:6px}
-.receipt-audit p{font-size:14px;line-height:1.7;overflow-wrap:anywhere}
 @media(max-width:640px){.receipt-line .minor{flex-basis:100%}.receipts .receipt-tools{gap:8px}}
 .dash-section .dash-pending,.dash-intro .dash-pending{color:#2164bc;font-size:max(12px,.78em);font-weight:600;letter-spacing:0;white-space:nowrap}
 .dash-option{flex-wrap:wrap}
 .dash-option b,.dash-num{white-space:nowrap}
+#pendingEdit{border:0;border-radius:22px;padding:24px;width:min(540px,92vw);color:#253548;max-height:90dvh;box-shadow:0 16px 60px #15223829}
+#pendingEdit::backdrop{background:#10253f55}
+#pendingEdit .fields{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px 0}
+#pendingEdit label{display:grid;gap:7px;min-width:0}
+#pendingEdit .wide{grid-column:1/-1}
+#pendingEdit .actions{justify-content:flex-end}
+#pendingEdit [role=alert]{color:#b73236}
+[data-edit-pending]{margin-right:8px}
+@media(max-width:420px){#pendingEdit .fields{grid-template-columns:1fr}}
 </style><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script></head><body><aside><div class="logo">b.arc <span>STOCK</span></div><div class="sub">INVENTORY MANAGEMENT</div><nav id="nav"></nav><div class="side-foot">DEMO MODE · v2.0<br>재고는 이 브라우저에 저장됩니다.<br>운영 재고는 연결되지 않습니다.</div></aside><main class="shell"><div class="top"><div><div class="eyebrow">b.arc / Internal tools</div><h1 class="heading" id="title">Dashboard</h1></div><span class="demo">● LOCAL MODE</span></div><div class="notice">로컬 저장 버전 · TEUM 부품·커버와 NLC·KB1·FS1 정상 재고는 2026년 12월 29일 기준입니다. 입출고 기록은 현재 브라우저에만 저장되고 다른 기기와 동기화되지 않습니다.</div><div id="app"></div></main><nav id="mobile-nav"></nav><div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 const BOMS={"TEUM 320 IVORY":{"TEUM-320-IV4":1,"TEUM-320-IV3":1},"TEUM 320 BLUE":{"TEUM-320-BL4":1,"TEUM-320-BL3":1},"TEUM 320 GREEN":{"TEUM-320-GR4":1,"TEUM-320-GR3":1},"TEUM 320 BLACK":{"TEUM-320-BK4":1,"TEUM-320-BK3":1},"TEUM 320 RED":{"TEUM-320-RE4":1,"TEUM-320-RE3":1},"TEUM 320 SILVER":{"TEUM-320-SI4":1,"TEUM-320-SI3":1},"TEUM 320 IVORY/RED":{"TEUM-320-IV4":1,"TEUM-320-RE3":1},"TEUM 320 IVORY/BLUE":{"TEUM-320-IV4":1,"TEUM-320-BL3":1},"TEUM 320 IVORY/GREEN":{"TEUM-320-IV4":1,"TEUM-320-GR3":1},"TEUM 320 IVORY/BLACK":{"TEUM-320-IV4":1,"TEUM-320-BK3":1},"TEUM 320 SILVER/BLACK":{"TEUM-320-BK4":1,"TEUM-320-SI3":1},"TEUM 215 IVORY":{"TEUM-215-IV4":1,"TEUM-215-IV3":1},"TEUM 215 BLUE":{"TEUM-215-BL4":1,"TEUM-215-BL3":1},"TEUM 215 GREEN":{"TEUM-215-GR4":1,"TEUM-215-GR3":1},"TEUM 215 BLACK":{"TEUM-215-BK4":1,"TEUM-215-BK3":1},"TEUM 215 RED":{"TEUM-215-RE4":1,"TEUM-215-RE3":1},"TEUM 215 SILVER":{"TEUM-215-SI4":1,"TEUM-215-SI3":1},"TEUM 215 IVORY/RED":{"TEUM-215-IV4":1,"TEUM-215-RE3":1},"TEUM 215 IVORY/BLUE":{"TEUM-215-IV4":1,"TEUM-215-BL3":1},"TEUM 215 IVORY/GREEN":{"TEUM-215-IV4":1,"TEUM-215-GR3":1},"TEUM 215 IVORY/BLACK":{"TEUM-215-IV4":1,"TEUM-215-BK3":1},"TEUM 215 SILVER/BLACK":{"TEUM-215-BK4":1,"TEUM-215-SI3":1},"TEUM 160 IVORY":{"TEUM-160-IV4":1,"TEUM-160-IV3":1},"TEUM 160 BLUE":{"TEUM-160-BL4":1,"TEUM-160-BL3":1},"TEUM 160 GREEN":{"TEUM-160-GR4":1,"TEUM-160-GR3":1},"TEUM 160 BLACK":{"TEUM-160-BK4":1,"TEUM-160-BK3":1},"TEUM 160 RED":{"TEUM-160-RE4":1,"TEUM-160-RE3":1},"TEUM 160 SILVER":{"TEUM-160-SI4":1,"TEUM-160-SI3":1},"TEUM 160 IVORY/RED":{"TEUM-160-IV4":1,"TEUM-160-RE3":1},"TEUM 160 IVORY/BLUE":{"TEUM-160-IV4":1,"TEUM-160-BL3":1},"TEUM 160 IVORY/GREEN":{"TEUM-160-IV4":1,"TEUM-160-GR3":1},"TEUM 160 IVORY/BLACK":{"TEUM-160-IV4":1,"TEUM-160-BK3":1},"TEUM 160 SILVER/BLACK":{"TEUM-160-BK4":1,"TEUM-160-SI3":1},"TEUM 110 IVORY":{"TEUM-110-IV4":1,"TEUM-110-IV3":1},"TEUM 110 BLUE":{"TEUM-110-BL4":1,"TEUM-110-BL3":1},"TEUM 110 GREEN":{"TEUM-110-GR4":1,"TEUM-110-GR3":1},"TEUM 110 BLACK":{"TEUM-110-BK4":1,"TEUM-110-BK3":1},"TEUM 110 RED":{"TEUM-110-RE4":1,"TEUM-110-RE3":1},"TEUM 110 SILVER":{"TEUM-110-SI4":1,"TEUM-110-SI3":1},"TEUM 110 IVORY/RED":{"TEUM-110-IV4":1,"TEUM-110-RE3":1},"TEUM 110 IVORY/BLUE":{"TEUM-110-IV4":1,"TEUM-110-BL3":1},"TEUM 110 IVORY/GREEN":{"TEUM-110-IV4":1,"TEUM-110-GR3":1},"TEUM 110 IVORY/BLACK":{"TEUM-110-IV4":1,"TEUM-110-BK3":1},"TEUM 110 SILVER/BLACK":{"TEUM-110-BK4":1,"TEUM-110-SI3":1},"TEUM 640.2 IVORY":{"TEUM-320-IV4":2,"TEUM-320-IV3":2,"TEUM-COVER-IV":2},"TEUM 640.2 BLUE":{"TEUM-320-BL4":2,"TEUM-320-BL3":2,"TEUM-COVER-BL":2},"TEUM 640.2 GREEN":{"TEUM-320-GR4":2,"TEUM-320-GR3":2,"TEUM-COVER-GR":2},"TEUM 640.2 BLACK":{"TEUM-320-BK4":2,"TEUM-320-BK3":2,"TEUM-COVER-BK":2},"TEUM 640.2 RED":{"TEUM-320-RE4":2,"TEUM-320-RE3":2,"TEUM-COVER-RE":2},"TEUM 640.2 SILVER":{"TEUM-320-SI4":2,"TEUM-320-SI3":2,"TEUM-COVER-SI":2},"TEUM 640.2 IVORY/RED":{"TEUM-320-IV4":2,"TEUM-320-RE3":2,"TEUM-COVER-RE":2},"TEUM 640.2 IVORY/GREEN":{"TEUM-320-IV4":2,"TEUM-320-GR3":2,"TEUM-COVER-GR":2},"TEUM 640.2 IVORY/BLUE":{"TEUM-320-IV4":2,"TEUM-320-BL3":2,"TEUM-COVER-BL":2},"TEUM 640.2 IVORY/BLACK":{"TEUM-320-IV4":2,"TEUM-320-BK3":2,"TEUM-COVER-BK":2},"TEUM 640.2 SILVER/BLACK1":{"TEUM-320-BK4":2,"TEUM-320-SI3":2,"TEUM-COVER-SI":2},"TEUM 640.2 SILVER/BLACK2":{"TEUM-320-BK4":2,"TEUM-320-SI3":2,"TEUM-COVER-BK":2},"TEUM 320.2 IVORY":{"TEUM-160-IV4":2,"TEUM-160-IV3":2,"TEUM-COVER-IV":2},"TEUM 320.2 BLUE":{"TEUM-160-BL4":2,"TEUM-160-BL3":2,"TEUM-COVER-BL":2},"TEUM 320.2 GREEN":{"TEUM-160-GR4":2,"TEUM-160-GR3":2,"TEUM-COVER-GR":2},"TEUM 320.2 BLACK":{"TEUM-160-BK4":2,"TEUM-160-BK3":2,"TEUM-COVER-BK":2},"TEUM 320.2 RED":{"TEUM-160-RE4":2,"TEUM-160-RE3":2,"TEUM-COVER-RE":2},"TEUM 320.2 SILVER":{"TEUM-160-SI4":2,"TEUM-160-SI3":2,"TEUM-COVER-SI":2},"TEUM 320.2 IVORY/RED":{"TEUM-160-IV4":2,"TEUM-160-RE3":2,"TEUM-COVER-RE":2},"TEUM 320.2 IVORY/GREEN":{"TEUM-160-IV4":2,"TEUM-160-GR3":2,"TEUM-COVER-GR":2},"TEUM 320.2 IVORY/BLUE":{"TEUM-160-IV4":2,"TEUM-160-BL3":2,"TEUM-COVER-BL":2},"TEUM 320.2 IVORY/BLACK":{"TEUM-160-IV4":2,"TEUM-160-BK3":2,"TEUM-COVER-BK":2},"TEUM 320.2 SILVER/BLACK1":{"TEUM-160-BK4":2,"TEUM-160-SI3":2,"TEUM-COVER-SI":2},"TEUM 320.2 SILVER/BLACK2":{"TEUM-160-BK4":2,"TEUM-160-SI3":2,"TEUM-COVER-BK":2},"TEUM 335.2 IVORY":{"TEUM-215-IV4":1,"TEUM-215-IV3":1,"TEUM-110-IV4":1,"TEUM-110-IV3":1,"TEUM-COVER-IV":2},"TEUM 335.2 BLUE":{"TEUM-215-BL4":1,"TEUM-215-BL3":1,"TEUM-110-BL4":1,"TEUM-110-BL3":1,"TEUM-COVER-BL":2},"TEUM 335.2 GREEN":{"TEUM-215-GR4":1,"TEUM-215-GR3":1,"TEUM-110-GR4":1,"TEUM-110-GR3":1,"TEUM-COVER-GR":2},"TEUM 335.2 BLACK":{"TEUM-215-BK4":1,"TEUM-215-BK3":1,"TEUM-110-BK4":1,"TEUM-110-BK3":1,"TEUM-COVER-BK":2},"TEUM 335.2 RED":{"TEUM-215-RE4":1,"TEUM-215-RE3":1,"TEUM-110-RE4":1,"TEUM-110-RE3":1,"TEUM-COVER-RE":2},"TEUM 335.2 SILVER":{"TEUM-215-SI4":1,"TEUM-215-SI3":1,"TEUM-110-SI4":1,"TEUM-110-SI3":1,"TEUM-COVER-SI":2},"TEUM 335.2 IVORY/RED":{"TEUM-215-IV4":1,"TEUM-215-RE3":1,"TEUM-110-IV4":1,"TEUM-110-RE3":1,"TEUM-COVER-RE":2},"TEUM 335.2 IVORY/GREEN":{"TEUM-215-IV4":1,"TEUM-215-GR3":1,"TEUM-110-IV4":1,"TEUM-110-GR3":1,"TEUM-COVER-GR":2},"TEUM 335.2 IVORY/BLUE":{"TEUM-215-IV4":1,"TEUM-215-BL3":1,"TEUM-110-IV4":1,"TEUM-110-BL3":1,"TEUM-COVER-BL":2},"TEUM 335.2 IVORY/BLACK":{"TEUM-215-IV4":1,"TEUM-215-BK3":1,"TEUM-110-IV4":1,"TEUM-110-BK3":1,"TEUM-COVER-BK":2},"TEUM 335.2 SILVER/BLACK1":{"TEUM-215-BK4":1,"TEUM-215-SI3":1,"TEUM-110-BK4":1,"TEUM-110-SI3":1,"TEUM-COVER-SI":2},"TEUM 335.2 SILVER/BLACK2":{"TEUM-215-BK4":1,"TEUM-215-SI3":1,"TEUM-110-BK4":1,"TEUM-110-SI3":1,"TEUM-COVER-BK":2},"TEUM 330.3 IVORY":{"TEUM-110-IV4":3,"TEUM-110-IV3":3,"TEUM-COVER-IV":3},"TEUM 330.3 BLUE":{"TEUM-110-BL4":3,"TEUM-110-BL3":3,"TEUM-COVER-BL":3},"TEUM 330.3 GREEN":{"TEUM-110-GR4":3,"TEUM-110-GR3":3,"TEUM-COVER-GR":3},"TEUM 330.3 BLACK":{"TEUM-110-BK4":3,"TEUM-110-BK3":3,"TEUM-COVER-BK":3},"TEUM 330.3 RED":{"TEUM-110-RE4":3,"TEUM-110-RE3":3,"TEUM-COVER-RE":3},"TEUM 330.3 SILVER":{"TEUM-110-SI4":3,"TEUM-110-SI3":3,"TEUM-COVER-SI":3},"TEUM 330.3 IVORY/RED":{"TEUM-110-IV4":3,"TEUM-110-RE3":3,"TEUM-COVER-RE":3},"TEUM 330.3 IVORY/GREEN":{"TEUM-110-IV4":3,"TEUM-110-GR3":3,"TEUM-COVER-GR":3},"TEUM 330.3 IVORY/BLUE":{"TEUM-110-IV4":3,"TEUM-110-BL3":3,"TEUM-COVER-BL":3},"TEUM 330.3 IVORY/BLACK":{"TEUM-110-IV4":3,"TEUM-110-BK3":3,"TEUM-COVER-BK":3},"TEUM 330.3 SILVER/BLACK1":{"TEUM-110-BK4":3,"TEUM-110-SI3":3,"TEUM-COVER-SI":3},"TEUM 330.3 SILVER/BLACK2":{"TEUM-110-BK4":3,"TEUM-110-SI3":3,"TEUM-COVER-BK":3}};
@@ -417,14 +425,14 @@ function receiptEditor(o){
  '<div class="actions"><button class="btn">수정 저장</button><button type="button" class="btn secondary" data-close-receipt>닫기</button></div></form>';
 }
 function receiptHistory(){
- const rows=activeReceipts().sort((a,b)=>(b.receiptBatch||'').localeCompare(a.receiptBatch||'')), log=state.receiptLog||[], days=new Map(), batches=new Map();
+ const rows=activeReceipts().sort((a,b)=>(b.receiptBatch||'').localeCompare(a.receiptBatch||'')), days=new Map(), batches=new Map();
  for(const o of rows){
    const date=o.completedAt||'';
    if(!days.has(date))days.set(date,[]);
    days.get(date).push(o);
    if(o.receiptBatch)batches.set(o.receiptBatch,(batches.get(o.receiptBatch)||0)+1);
  }
- let html='<details class="panel receipts" id="receiptHistory"><summary>입고 완료 기록 <span class="minor">'+rows.length+'건 · 변경 이력 '+log.length+'건</span></summary>';
+ let html='<details class="panel receipts" id="receiptHistory"><summary>입고 완료 기록 <span class="minor">'+rows.length+'건</span></summary>';
  if(!rows.length)html+='<p class="footnote">현재 완료 상태인 입고가 없습니다.</p>';
  else html+='<div class="receipt-tools"><span id="undoCount" class="minor" aria-live="polite">취소할 입고 건을 선택하세요.</span><button type="button" class="btn secondary undo" id="undoSelected" disabled>선택 입고 취소</button></div>';
  const shown=new Map();
@@ -444,7 +452,6 @@ function receiptHistory(){
    }
    html+='</section>';
  }
- if(log.length)html+='<details class="receipt-audit"><summary>수정·취소 이력 · '+log.length+'건</summary>'+log.slice().reverse().map(e=>'<p><b>'+esc(new Date(e.at).toLocaleString('ko-KR'))+' · '+(e.after?'수정':'입고 취소')+'</b><br>'+esc(receiptNote(e.before))+' → '+(e.after?esc(receiptNote(e.after)):'입고 예정 복구')+'</p>').join('')+'</details>';
  return html+'</details>';
 }
 function selectedUndoRows(){
@@ -476,7 +483,51 @@ document.addEventListener('click',e=>{
  else if(d.undoBatch)saveReceiptChanges(activeReceipts().filter(o=>o.receiptBatch===d.undoBatch));
  else if(b.id==='undoSelected')saveReceiptChanges(selectedUndoRows());
 });
-function incomingPage(){const pending=state.orders.reduce((n,o)=>n+(o.sku in SEED&&o.status==='예정'?o.qty:0),0);return '<div class="panel"><h2>입고 예정 등록</h2><form id="orderForm" novalidate><div class="fields"><div class="field"><label>발주 날짜</label><input name="date" type="date" value="'+dateNow()+'"></div><div class="field"><label>제품</label><select id="orderProduct" name="product">'+names().map(p=>'<option>'+p+'</option>').join('')+'</select></div><div class="field"><label>품목 코드</label><select id="orderSku" name="sku"></select></div><div class="field"><label>예정 수량</label><input name="qty" type="number" value="1" min="1" step="1"></div><div class="field"><label>메모</label><input name="memo" placeholder="참고"></div></div><div class="actions"><button class="btn">입고 예정 등록 →</button></div></form></div><div class="panel"><div class="panel-head"><h2>입고 예정 내역 · '+pending.toLocaleString()+'개 대기 중</h2></div>'+(pending?'<div class="receipt-tools"><label><input class="receipt-check" type="checkbox" id="receiptAll">전체 선택</label><span id="receiptCount" class="minor" aria-live="polite">0건 선택 · 0개</span><button type="button" class="btn" id="receiveBatch" disabled>선택 일괄 입고</button></div>':'')+'<div class="table-scroll"><table><thead><tr><th>선택</th><th>발주일</th><th>입고일</th><th>품목</th><th class="num">수량</th><th>상태</th><th>작업</th></tr></thead><tbody>'+(state.orders.filter(o=>o.status==='예정'&&o.sku in SEED).map(o=>'<tr><td>'+(o.status==='예정'?'<input type="checkbox" class="receipt-check" data-receipt="'+esc(o.id)+'" aria-label="'+esc(displaySku(o.sku))+' '+o.qty+'개 선택">':'')+'</td><td>'+esc(o.date||'—')+'</td><td>'+esc(o.status==='완료'?(o.completedAt||'—'):(o.expectedDate||'미정'))+'</td><td>'+esc(displaySku(o.sku))+'</td><td class="num">'+o.qty+'</td><td>'+o.status+'</td><td>'+(o.status==='예정'?'<button class="btn secondary" data-complete="'+esc(o.id)+'">입고 완료</button>':'완료')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">입고 예정이 없습니다.</td></tr>')+'</tbody></table></div></div>'+receiptHistory()}
+function openPendingEdit(id){
+ const o=state.orders.find(row=>row.id===id&&row.status==='예정'&&row.sku in SEED);
+ if(!o)return;
+ const dialog=$('pendingEdit');
+ dialog.innerHTML='<form id="pendingForm" data-order="'+esc(id)+'"><h2 id="pendingTitle">입고 예정 수정</h2>'+
+ '<p class="minor">현재 재고는 그대로 유지됩니다. 입고 예정일을 비워 두면 미정으로 표시됩니다.</p>'+
+ '<div class="fields"><label>발주일<input type="date" name="date" value="'+esc(o.date||'')+'"></label>'+
+ '<label>입고 예정일<input type="date" name="expectedDate" value="'+esc(o.expectedDate||'')+'"></label>'+
+ '<label>품목 코드<select name="sku" required>'+Object.keys(SEED).map(k=>'<option value="'+esc(k)+'"'+(k===o.sku?' selected':'')+'>'+esc(displaySku(k))+'</option>').join('')+'</select></label>'+
+ '<label>예정 수량<input name="qty" type="number" required min="1" step="1" value="'+esc(o.qty)+'"></label>'+
+ '<label class="wide">메모<input name="memo" value="'+esc(o.memo||'')+'"></label></div>'+
+ '<div role="alert"></div><div class="actions"><button class="btn secondary" type="button" id="dismissPending">닫기</button><button class="btn">수정 저장</button></div></form>';
+ dialog.showModal();
+}
+function savePendingEdit(form){
+ const i=state.orders.findIndex(o=>o.id===form.dataset.order&&o.status==='예정');
+ const fail=msg=>{form.querySelector('[role=alert]').textContent=msg};
+ if(i<0)return fail('입고 예정 상태를 다시 확인해 주세요.');
+ const f=new FormData(form),sku=f.get('sku'),qty=Number(f.get('qty')),date=f.get('date'),expectedDate=f.get('expectedDate')||null;
+ if(!form.checkValidity()||!Object.hasOwn(SEED,sku)||!Number.isSafeInteger(qty)||qty<1)return fail('품목과 수량을 확인해 주세요.');
+ if(date&&expectedDate&&expectedDate<date)return fail('입고 예정일은 발주일보다 빠를 수 없습니다.');
+ const old=state.orders[i],next={...old,sku,qty,date,expectedDate,memo:f.get('memo').trim()};
+ if(i<state.stockSnapshot.orderCount&&!old.receiptBase){
+   next.receiptBase={sku:old.sku,qty:old.qty,status:state.stockSnapshot.orderStates[old.id]};
+ }
+ const selected=new Set(receiptSelection().map(o=>o.id));
+ state.orders[i]=next;
+ if(!store()){state.orders[i]=old;return fail('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.')}
+ $('pendingEdit').close();
+ view();fillOrder();
+ if(selected.size){
+   for(const box of document.querySelectorAll('[data-receipt]'))box.checked=selected.has(box.dataset.receipt);
+   updateReceiptSelection(null);
+ }
+ toast('입고 예정 수정 · '+displaySku(sku)+' '+qty+'개');
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b?.dataset.editPending)openPendingEdit(b.dataset.editPending);
+ if(b?.id==='dismissPending')$('pendingEdit').close();
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='pendingForm'){e.preventDefault();savePendingEdit(e.target)}
+});
+function incomingPage(){const pending=state.orders.reduce((n,o)=>n+(o.sku in SEED&&o.status==='예정'?o.qty:0),0);return '<div class="panel"><h2>입고 예정 등록</h2><form id="orderForm" novalidate><div class="fields"><div class="field"><label>발주 날짜</label><input name="date" type="date" value="'+dateNow()+'"></div><div class="field"><label>제품</label><select id="orderProduct" name="product">'+names().map(p=>'<option>'+p+'</option>').join('')+'</select></div><div class="field"><label>품목 코드</label><select id="orderSku" name="sku"></select></div><div class="field"><label>예정 수량</label><input name="qty" type="number" value="1" min="1" step="1"></div><div class="field"><label>메모</label><input name="memo" placeholder="참고"></div></div><div class="actions"><button class="btn">입고 예정 등록 →</button></div></form></div><div class="panel"><div class="panel-head"><h2>입고 예정 내역 · '+pending.toLocaleString()+'개 대기 중</h2></div>'+(pending?'<div class="receipt-tools"><label><input class="receipt-check" type="checkbox" id="receiptAll">전체 선택</label><span id="receiptCount" class="minor" aria-live="polite">0건 선택 · 0개</span><button type="button" class="btn" id="receiveBatch" disabled>선택 일괄 입고</button></div>':'')+'<div class="table-scroll"><table><thead><tr><th>선택</th><th>발주일</th><th>입고 예정일</th><th>품목</th><th class="num">수량</th><th>상태</th><th>작업</th></tr></thead><tbody>'+(state.orders.filter(o=>o.status==='예정'&&o.sku in SEED).map(o=>'<tr><td>'+(o.status==='예정'?'<input type="checkbox" class="receipt-check" data-receipt="'+esc(o.id)+'" aria-label="'+esc(displaySku(o.sku))+' '+o.qty+'개 선택">':'')+'</td><td>'+esc(o.date||'—')+'</td><td>'+esc(o.status==='완료'?(o.completedAt||'—'):(o.expectedDate||'미정'))+'</td><td>'+esc(displaySku(o.sku))+'</td><td class="num">'+o.qty+'</td><td>'+o.status+'</td><td>'+(o.status==='예정'?'<button type="button" class="btn secondary" data-edit-pending="'+esc(o.id)+'">수정</button><button class="btn secondary" data-complete="'+esc(o.id)+'">입고 완료</button>':'완료')+'</td></tr>').join('')||'<tr><td colspan="7" class="empty">입고 예정이 없습니다.</td></tr>')+'</tbody></table></div></div>'+receiptHistory()+'<dialog id="pendingEdit" aria-labelledby="pendingTitle"></dialog>'}
 function fillOrder(){let p=$('orderProduct').value;$('orderSku').innerHTML=options(Object.keys(SEED).filter(s=>product(s)===p),'품목 선택')}
 function setsPage(){let inv=inventory(),names=Object.keys(BOMS).filter(s=>setFilter==='ALL'||(setFilter==='REGULAR'?!/^TEUM (640\.2|320\.2|335\.2|330\.3) /.test(s):s.startsWith('TEUM '+setFilter+' ')));return '<div class="panel"><div class="panel-head"><h2>TEUM Set Calculator</h2><span class="minor">총 92종</span></div><div class="pills">'+[['ALL','전체 92종'],['REGULAR','기본 44종'],['640.2','640.2'],['320.2','320.2'],['335.2','335.2'],['330.3','330.3']].map(([v,t])=>'<button class="pill '+(setFilter===v?'active':'')+'" data-set-filter="'+v+'">'+t+'</button>').join('')+'</div><div class="table-scroll"><table><thead><tr><th>판매 세트 코드</th><th>구성 부품/커버</th><th class="num">제작 가능</th></tr></thead><tbody>'+names.map(s=>{let comp=Object.entries(BOMS[s]),possible=Math.min(...comp.map(([sku,n])=>Math.floor(inv[sku].normal/n)));return '<tr><td>'+esc(s)+'</td><td class="muted">'+comp.map(([sku,n])=>esc(sku)+' × '+n).join(' / ')+'</td><td class="num '+(possible===0?'smallwarn':'')+'"><b>'+possible+'</b></td></tr>'}).join('')+'</tbody></table></div><p class="footnote">각 판매 옵션을 단독 제작했을 때의 최대치입니다. 공유 부품을 사용하는 다른 세트 수량과 합산할 수 없습니다.</p></div>'}
 
