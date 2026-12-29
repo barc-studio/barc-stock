@@ -276,7 +276,7 @@ async function parseShipment(file){
  shipmentPreview=null;
  shipmentError='';
  if(!file)return;
- if(!/\\.(xlsx|xls)$/i.test(file.name)){
+ if(!/\.(xlsx|xls)$/i.test(file.name)){
    shipmentError='지원하지 않는 파일 형식입니다. .xlsx 또는 .xls 파일을 선택해 주세요.';
    view();return;
  }
@@ -296,7 +296,7 @@ async function parseShipment(file){
    if(!book.SheetNames?.length)throw new Error('읽을 수 있는 시트가 없습니다.');
    const sheet=book.Sheets[book.SheetNames[0]];
    if(!sheet)throw new Error('첫 번째 시트를 읽을 수 없습니다.');
-   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',blankrows:false});
+   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',blankrows:true});
    const header=rows[0]||[];
    // 택배사 템플릿은 K/M열의 헤더명과 입력 값의 의미가 서로 다를 수 있음.
    // 실제 입력은 J=품목명, K=색상, M=수량이며, J열 헤더로 템플릿 여부를 먼저 확인.
