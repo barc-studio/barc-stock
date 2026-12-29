@@ -303,14 +303,30 @@ const SHIP_COLOR={BKO:'BKO',BW:'BW',WB:'WB',BRO:'BRO',IVBE:'IVBE',IVWH:'IVWH',IV
 function matchShipment(prod,col){
   const name=String(prod||'').trim().toUpperCase().replace(/\s+/g,' ');
   const raw=String(col||'').trim().toUpperCase().replace(/\s+/g,'').replace(/／/g,'/');
-  const matched=name.match(/(?:^|\b)(?:TEUM|틈)\s*(640\.2|320\.2|335\.2|330\.3|320|215|160|110)\b/);
+  if(!name)return {reason:'품목명이 비어 있습니다 (J열)'};
+  const only=name.match(/^(?:(?:TEUM|틈)\s*C(?:\s*\/\s*MUG)?|(?:TEUM\s+)?(?:COVER|커버)(?:\s+([A-Z가-힣]+))?)$/);
+  if(only){
+    const inline=only[1], code=SHIP_COLOR[raw||inline], key='TEUM-COVER-'+code;
+    if(!SEED.hasOwnProperty(key)||(inline&&SHIP_COLOR[inline]!==code))return {reason:'커버 색상을 확인해 주세요'};
+    return {key,bom:{[key]:1}};
+  }
+  if(!/(?:TEUM|틈|COVER|커버|\b(?:NLC|KB1|FS1|TSL)\b)/.test(name))return {excluded:true};
+  const matched=name.match(/^(?:TEUM|틈)\s*(640\.2|320\.2|335\.2|330\.3|320|215|160|110)\s*(C)?$/);
+  if(!matched&&/(TEUM|틈|COVER|커버)/.test(name))return {reason:'틈 규격 또는 커버 표기를 확인해 주세요'};
+  if(!raw)return {reason:'색상이 비어 있습니다 (K열)'};
   if(matched){
     const size=matched[1], bundle=size.includes('.');
     const colors={IV:'IVORY',RE:'RED',SI:'SILVER',BL:'BLUE',GR:'GREEN',BK:'BLACK'};
     const mixes={IVRD:'IVORY/RED',IVBL:'IVORY/BLUE',IVGR:'IVORY/GREEN',IVBK:'IVORY/BLACK',SIVBK:'SILVER/BLACK'};
+    const part=raw.match(/^([A-Z가-힣]+)([34])$/);
+    if(part&&!bundle&&!matched[2]){
+      const key='TEUM-'+size+'-'+SHIP_COLOR[part[1]]+part[2];
+      if(key in SEED)return {key,bom:{[key]:1}};
+    }
     const parts=raw.split('/');
     const body=mixes[parts[0]]||colors[SHIP_COLOR[parts[0]]];
-    const cover=parts.length===2?SHIP_COLOR[parts[1]]:null;
+    if(matched[2]&&parts.length===1&&mixes[raw]&&!bundle)return {reason:'혼합 색상은 커버 색상도 입력해 주세요 (예: IVRD/IV)'};
+    const cover=parts.length===2?SHIP_COLOR[parts[1]]:matched[2]&&!bundle?SHIP_COLOR[raw]:null;
     if(!body||parts.length>2||(parts.length===2&&!colors[cover]))
       return {reason:'틈 부품과 커버 코드를 확인해 주세요 (예: IVRD/RD)'};
     const variant=bundle&&body==='SILVER/BLACK'?(cover==='BK'?'2':'1'):'';
@@ -340,18 +356,21 @@ function matchShipment(prod,col){
 function shipmentPage(){
   const done=state.imports||[];
   const preview=shipmentPreview;
-  let result='<div class="panel"><div class="panel-head"><h2>택배 파일 일괄 출고</h2><span class="minor">엑셀 확인 후 일괄 출고</span></div><div class="footnote">택배 엑셀의 J열 품목명, K열 색상, M열 수량을 읽습니다. 틈은 부품 조합 뒤에 /로 커버를 구분합니다. 예를 들어 IVRD/RD는 아이보리 4파트, 레드 3파트, 레드 커버입니다. 묶음 세트는 기본 커버가 포함됩니다. 엑셀 파일은 브라우저 안에서만 분석하고 서버로 전송하지 않습니다. 받는 사람 개인정보는 저장하지 않습니다.</div><div class="actions"><input id="shipmentFile" type="file" accept=".xlsx,.xls" aria-label="택배 출고 엑셀 선택"></div><div id="shipmentFileStatus" class="footnote">.xlsx 또는 .xls 파일을 선택하세요. 분석 후 출고 내역을 확인할 수 있습니다.</div>'+(shipmentError?'<div class="shipment-error" role="alert"><strong>파일을 확인해 주세요</strong><p>'+esc(shipmentError)+'</p><span>엑셀을 수정한 뒤 다시 선택하면 재검사합니다. 재고는 차감되지 않았습니다.</span></div>':'')+'</div>';
+  let result='<div class="panel"><div class="panel-head"><h2>택배 파일 일괄 출고</h2><span class="minor">엑셀 확인 후 일괄 출고</span></div><div class="footnote">택배 엑셀의 J열 품목명, K열 색상, M열 수량을 읽습니다. TEUM·NLC·KB1·FS1·TSL 외 제품은 자동 제외합니다. 틈 단색 규격 뒤의 C는 같은 색 커버 포함, TEUM C는 커버 단품입니다. 틈은 부품 조합 뒤에 /로 커버를 구분합니다. 예를 들어 IVRD/RD는 아이보리 4파트, 레드 3파트, 레드 커버입니다. 묶음 세트는 기본 커버가 포함됩니다. 엑셀 파일은 브라우저 안에서만 분석하고 서버로 전송하지 않습니다. 받는 사람 개인정보는 저장하지 않습니다.</div><div class="actions"><input id="shipmentFile" type="file" accept=".xlsx,.xls" aria-label="택배 출고 엑셀 선택"></div><div id="shipmentFileStatus" class="footnote">.xlsx 또는 .xls 파일을 선택하세요. 분석 후 출고 내역을 확인할 수 있습니다.</div>'+(shipmentError?'<div class="shipment-error" role="alert"><strong>파일을 확인해 주세요</strong><p>'+esc(shipmentError)+'</p><span>엑셀을 수정한 뒤 다시 선택하면 재검사합니다. 재고는 차감되지 않았습니다.</span></div>':'')+'</div>';
   if(preview){
-    const ok=preview.rows.filter(r=>r.match&&r.match.key),bad=preview.rows.length-ok.length;
+    const ok=preview.rows.filter(r=>r.match.key),excluded=preview.rows.filter(r=>r.match.excluded).length;
+    const bad=preview.rows.length-ok.length-excluded, candidates=ok.filter(r=>r.fromL);
     let aggregate={};for(const r of ok)for(const [sku,n] of Object.entries(r.match.bom))aggregate[sku]=(aggregate[sku]||0)+n*r.quantity;
     const inv=inventory();const insufficient=Object.entries(aggregate).filter(([sku,n])=>!inv[sku]||inv[sku].normal<n);
     const dupe=done.some(x=>x.fingerprint===preview.fingerprint);
-    const ready=!bad&&!insufficient.length&&!dupe&&preview.rows.length>0;
-    result+='<div class="cards">'+[['전체 행',preview.rows.length],['매칭 완료',ok.length],['확인 필요',bad],['차감 품목',Object.keys(aggregate).length]].map(([k,v])=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('')+'</div>';
-    result+='<div class="panel"><div class="panel-head"><h2>출고 미리보기</h2><span class="minor">'+esc(preview.filename)+'</span></div><div class="table-scroll"><table><thead><tr><th>엑셀 행</th><th>품목명</th><th>색상</th><th class="num">수량</th><th>매칭 결과</th></tr></thead><tbody>'+preview.rows.map(r=>'<tr><td>'+r.row+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.color)+'</td><td class="num">'+esc(r.qty)+'</td><td>'+(r.match.key?esc(displaySku(r.match.key)):'<span class="smallwarn">'+esc(r.match.reason)+'</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+    const ready=!bad&&!insufficient.length&&!dupe&&ok.length>0&&(!candidates.length||preview.acceptL);
+    result+='<div class="cards">'+[['전체 행',preview.rows.length],['인식 완료',ok.length-(preview.acceptL?0:candidates.length)],['확인 필요',bad+(preview.acceptL?0:candidates.length)],['관리 제외',excluded]].map(([k,v])=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('')+'</div>';
+    result+='<div class="panel"><div class="panel-head"><h2>출고 미리보기</h2><span class="minor">'+esc(preview.filename)+'</span></div><div class="table-scroll"><table><thead><tr><th>엑셀 행</th><th>품목명</th><th>색상</th><th class="num">수량</th><th>매칭 결과</th></tr></thead><tbody>'+preview.rows.map(r=>'<tr'+(r.match.excluded?' style="color:#788491;background:#f6f8fa"':'')+'><td>'+r.row+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.color)+'</td><td class="num">'+esc(r.qty)+(r.fromL?' (L열)':'')+'</td><td>'+(r.match.excluded?'관리 제외 · 차감 없음':r.match.key?esc(displaySku(r.match.key)):'<span class="smallwarn">'+esc(r.match.reason)+'</span>')+'</td></tr>').join('')+'</tbody></table></div>';
     if(insufficient.length)result+='<p class="smallwarn">재고 부족: '+insufficient.map(([sku,n])=>esc(displaySku(sku))+' 필요 '+n+' / 보유 '+(inv[sku]?.normal??0)).join(' · ')+'</p>';
     if(dupe)result+='<p class="smallwarn">이미 확정한 동일 파일입니다. 중복 출고할 수 없습니다.</p>';
     if(bad)result+='<div class="shipment-error" role="alert"><strong>확인이 필요한 행 '+bad+'개</strong><p>표에서 오류가 표시된 행을 엑셀에서 수정하고 다시 업로드해 주세요. 오류가 모두 해결되기 전에는 출고할 수 없습니다.</p></div>';
+    if(!ok.length&&!bad)result+='<p class="minor">모두 관리 제외 품목입니다. 차감할 재고가 없습니다.</p>';
+    if(candidates.length)result+='<div class="footnote"><strong>M열 수량 누락 · '+candidates.length+'건</strong><p>'+candidates.map(r=>r.row+'행 '+esc(r.name)+' '+esc(r.color)+' × '+r.quantity).join(' · ')+'</p><button type="button" class="btn secondary" id="useLQty">'+(preview.acceptL?'L열 수량 확인 완료 · 취소':'위 수량을 확인하고 L열 사용')+'</button></div>';
     result+='<div class="actions"><button class="btn" id="shipmentConfirm" '+(ready?'':'disabled')+'>확인 후 '+ok.reduce((n,r)=>n+r.quantity,0)+'개 일괄 출고 확정 →</button></div></div>';
     result+='<div class="panel"><h2>실제 차감될 구성 품목</h2><div class="table-scroll"><table><thead><tr><th>부품/완제품</th><th class="num">차감 예정</th><th class="num">현재 재고</th></tr></thead><tbody>'+Object.entries(aggregate).map(([sku,n])=>'<tr><td>'+esc(displaySku(sku))+'</td><td class="num">'+n+'</td><td class="num">'+(inv[sku]?.normal??'—')+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
@@ -397,13 +416,20 @@ async function parseShipment(file){
      // 일부 주문의 J/K/M열이 누락되어도 수하인 정보가 있는 행은 오류로 남긴다.
      const shipmentInfo=[2,3,5,6,7,8].some(j=>String(x[j]??'').trim()!=='');
      if(!name&&!color&&!rawQty&&!shipmentInfo)continue;
-     const qty=Number(rawQty.replace(/,/g,''));
-     let match;
-     if(!name)match={reason:'품목명이 비어 있습니다 (J열)'};
-     else if(!color)match={reason:'색상이 비어 있습니다 (K열)'};
-     else if(!rawQty||!Number.isSafeInteger(qty)||qty<=0)match={reason:'수량이 비어 있거나 올바르지 않습니다 (M열)'};
-     else match=matchShipment(name,color);
-     extracted.push({row:i+1,name,color,qty:rawQty,quantity:Number.isSafeInteger(qty)&&qty>0?qty:0,match});
+     let match=matchShipment(name,color);
+     const fallback=String(x[11]??'').trim();
+     const fromL=!!match.key&&!rawQty&&/^[1-9]\d*$/.test(fallback)&&Number.isSafeInteger(Number(fallback));
+     const value=fromL?fallback:rawQty;
+     const qty=Number(value.replace(/,/g,''));
+     if(match.key&&(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value)||!Number.isSafeInteger(qty)||qty<=0))
+       match={reason:'M열에 양의 정수 수량을 입력해 주세요'};
+     extracted.push({row:i+1,name,color,qty:value,fromL,quantity:match.key?qty:0,match});
+
+
+
+
+
+
    }
    if(!extracted.length){
      shipmentError='주문 행을 찾지 못했습니다. J열 품목명, K열 색상, M열 수량과 첫 번째 시트를 확인해 주세요.';
@@ -411,9 +437,9 @@ async function parseShipment(file){
    }
    shipmentPreview={filename:file.name,fingerprint,rows:extracted};
    view();
-   const bad=extracted.filter(x=>!x.match.key).length;
+   const bad=extracted.filter(x=>!x.match.key&&!x.match.excluded).length;
    if(bad)toast(extracted.length+'개 행 중 '+bad+'개 오류가 발견됐습니다. 출고를 확정할 수 없습니다.',true);
-   else toast(extracted.length+'개 주문 행을 분석했습니다. 출고 내용을 확인하세요.');
+   else toast('관리 대상 '+extracted.filter(r=>r.match.key).length+'건 · 제외 '+extracted.filter(r=>r.match.excluded).length+'건'+(extracted.some(r=>r.fromL)?' · L열 수량을 확인해 주세요.':''));
  }catch(error){
    shipmentPreview=null;
    shipmentError='엑셀 분석에 실패했습니다. 파일이 손상됐거나 지원되지 않는 형식일 수 있습니다. '+String(error.message||error);
@@ -421,7 +447,10 @@ async function parseShipment(file){
  }
 }
 function confirmShipment(){
- const p=shipmentPreview;if(!p||!p.rows.length)return;
+ if(!shipmentPreview)return;
+ const p={...shipmentPreview,rows:shipmentPreview.rows.filter(r=>!r.match.excluded)};
+ if(!p.rows.length)return;
+ if(!p.acceptL&&p.rows.some(r=>r.fromL)){toast('L열 수량을 먼저 확인해 주세요.',true);return}
  if(state.imports.some(x=>x.fingerprint===p.fingerprint)){toast('이미 반영한 택배 파일입니다.',true);return}
  if(p.rows.some(x=>!x.match?.key||!Number.isSafeInteger(x.quantity)||x.quantity<=0)){toast('미매칭 행을 모두 해결한 뒤 확정하세요.',true);return}
  let inv=inventory(),totals={};
@@ -437,7 +466,7 @@ function confirmShipment(){
 
 function historyPage(){return '<div class="panel"><div class="panel-head"><h2>History & Data Backup</h2><span class="minor">이 브라우저의 데모 데이터</span></div><div class="actions"><button class="btn secondary" id="backup">전체 테스트 백업 (.json)</button><button class="btn secondary" id="reset">테스트 초기화</button></div><div class="table-scroll" style="margin-top:20px"><table><thead><tr><th>날짜</th><th>품목</th><th>유형</th><th class="num">수량</th><th>담당자</th></tr></thead><tbody>'+(state.movements.slice().reverse().map(m=>'<tr><td>'+esc(m.date)+'</td><td>'+esc(m.option)+'</td><td>'+esc(m.type)+'</td><td class="num">'+m.qty+'</td><td>'+esc(m.worker)+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">변경 이력이 없습니다.</td></tr>')+'</tbody></table></div></div>'}
 function download(name,text){let url=URL.createObjectURL(new Blob([text],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),800)}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page){page=b.dataset.page;view();if(page==='movement')fillMove();if(page==='incoming')fillOrder()}else if(b.dataset.filter){filter=b.dataset.filter;search='';view()}else if(b.dataset.setFilter){setFilter=b.dataset.setFilter;view()}else if(b.dataset.complete){let o=state.orders.find(o=>o.id===b.dataset.complete);if(o&&o.status==='예정'&&confirm(o.sku+' '+o.qty+'개 입고 완료 처리할까요?')){o.status='완료';o.completedAt=dateNow();store();view();toast('입고 완료: '+o.sku+' × '+o.qty)}}else if(b.id==='toggleShipmentHistory'){shipmentHistoryOpen=!shipmentHistoryOpen;view()}else if(b.id==='toggleLog'){historyOpen=!historyOpen;if(!historyOpen)editId=null;view()}else if(b.dataset.editlog){editId=b.dataset.editlog;historyOpen=true;view()}else if(b.id==='cancelLog'){editId=null;view()}else if(b.id==='shipmentConfirm')confirmShipment();else if(b.id==='backup')download('barc-stock-demo-backup.json',JSON.stringify({version:2,state},null,2));else if(b.id==='reset'&&confirm('이 브라우저의 모든 테스트 기록을 삭제할까요?')){state={movements:[],orders:[],imports:[]};shipmentPreview=null;store();view();toast('테스트 기록을 초기화했습니다')}});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.id==='useLQty'&&shipmentPreview){shipmentPreview.acceptL=!shipmentPreview.acceptL;view();return}if(b.dataset.page){page=b.dataset.page;view();if(page==='movement')fillMove();if(page==='incoming')fillOrder()}else if(b.dataset.filter){filter=b.dataset.filter;search='';view()}else if(b.dataset.setFilter){setFilter=b.dataset.setFilter;view()}else if(b.dataset.complete){let o=state.orders.find(o=>o.id===b.dataset.complete);if(o&&o.status==='예정'&&confirm(o.sku+' '+o.qty+'개 입고 완료 처리할까요?')){o.status='완료';o.completedAt=dateNow();store();view();toast('입고 완료: '+o.sku+' × '+o.qty)}}else if(b.id==='toggleShipmentHistory'){shipmentHistoryOpen=!shipmentHistoryOpen;view()}else if(b.id==='toggleLog'){historyOpen=!historyOpen;if(!historyOpen)editId=null;view()}else if(b.dataset.editlog){editId=b.dataset.editlog;historyOpen=true;view()}else if(b.id==='cancelLog'){editId=null;view()}else if(b.id==='shipmentConfirm')confirmShipment();else if(b.id==='backup')download('barc-stock-demo-backup.json',JSON.stringify({version:2,state},null,2));else if(b.id==='reset'&&confirm('이 브라우저의 모든 테스트 기록을 삭제할까요?')){state={movements:[],orders:[],imports:[]};shipmentPreview=null;store();view();toast('테스트 기록을 초기화했습니다')}});
 document.addEventListener('change',e=>{if(e.target.id==='inventorySort'){inventorySort=e.target.value;view();return}if(e.target.id==='movementYear'){movementYear=e.target.value;editId=null;view();return}if(e.target.id==='movementMonth'){movementMonth=e.target.value;editId=null;view();return}if(e.target.id==='shipmentYear'){shipmentYear=e.target.value;view();return}if(e.target.id==='shipmentMonth'){shipmentMonth=e.target.value;view();return}if(e.target.id==='moveProduct'||e.target.id==='moveKind')fillMove();if(e.target.id==='moveOption')updateRegularCover();if(e.target.id==='orderProduct')fillOrder();if(e.target.id==='shipmentFile'&&e.target.files?.[0])parseShipment(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;let pos=e.target.selectionStart;view();let el=$('search');el.focus();el.setSelectionRange(pos,pos)}});
 document.addEventListener('submit',e=>{if(e.target.id==='editLogForm'){e.preventDefault();editLogSave(e.target);return}if(e.target.id!=='moveForm'&&e.target.id!=='orderForm')return;e.preventDefault();let f=new FormData(e.target),qty=Number(f.get('qty')),date=f.get('date');if(!date||!Number.isInteger(qty)||qty<1){toast('날짜와 수량을 확인하세요.',true);return}if(e.target.id==='orderForm'){let sku=f.get('sku');if(!(sku in SEED)){toast('입고 품목을 선택하세요.',true);return}let o={id:'po-'+Date.now()+'-'+Math.random().toString(36).slice(2),sku,qty,date,status:'예정',memo:f.get('memo')};state.orders.push(o);if(!store()){state.orders.pop();return}view();fillOrder();toast(sku+' × '+qty+'개 입고 예정 등록');return}let option=f.get('option'),type=f.get('type');if(!option){toast('판매 옵션을 선택하세요.',true);return}let bom={...(BOMS[option]||{[option]:1})};const selectedCover=regularSetCover(option);if(selectedCover&&f.get('regularCover')==='yes')bom[selectedCover]=(bom[selectedCover]||0)+1;if(BOMS[option]&&type!=='출고'){toast('판매 세트는 출고만 가능합니다.',true);return}let inv=inventory(),lines=[];for(let [sku,units] of Object.entries(bom)){let n=units*qty;if(!(sku in inv)){toast('구성 코드 오류: '+sku,true);return}let normal=0,grade=0;if(type==='입고'||type==='재고 조정(+)')normal=n;else if(type==='B급 전환'){normal=-n;grade=n}else normal=-n;if(inv[sku].normal+normal<0){toast('정상 재고 부족: '+sku+' (보유 '+inv[sku].normal+'개)',true);return}lines.push({sku,normal,grade})}let m={id:'m-'+Date.now()+'-'+Math.random().toString(36).slice(2),date,option,type,qty,lines,worker:f.get('worker'),memo:f.get('memo'),regularCover:!!(selectedCover&&f.get('regularCover')==='yes')};state.movements.push(m);if(!store()){state.movements.pop();return}view();fillMove();toast(option+' × '+qty+' · '+type+' 반영 완료')});
